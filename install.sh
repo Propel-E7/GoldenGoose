@@ -63,25 +63,46 @@ echo "Adding NordVPN repository..."
 sudo dnf config-manager --add-repo=https://repo.nordvpn.com/yum/nordvpn/fedora/nordvpn.repo
 sudo rpm --import https://repo.nordvpn.com/gpg/nordvpn_public.asc
 
-echo "Installing common applications..."
-for pkg in brave-browser code virtualbox spotify-client nordvpn; do
+ensure_snap() {
+  if command -v snap >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "Installing snapd so Snap-based apps can be installed..."
+  if ! sudo dnf install -y snapd; then
+    echo "Unable to install snapd via dnf."
+    return 1
+  fi
+
+  sudo systemctl enable --now snapd || true
+  sudo ln -s /var/lib/snapd/snap /snap || true
+}
+
+echo "Installing common applications with DNF..."
+for pkg in brave-browser code virtualbox; do
   echo "Installing $pkg..."
   if ! sudo dnf install -y "$pkg"; then
     echo "Skipping $pkg because it was not available from the configured repositories."
   fi
 done
 
-echo "Installing Discord from RPM..."
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
-if ! curl -L -o "$TMP_DIR/discord.rpm" "https://discordapp.com/api/download?platform=linux&format=rpm"; then
-  echo "Failed to download Discord RPM."
-  echo "Continuing without Discord."
+echo "Installing selected applications with Snap..."
+if ensure_snap; then
+  for app in "spotify:spotify" "nordvpn:nordvpn" "discord:discord"; do
+    name="${app%%:*}"
+    snap_name="${app#*:}"
+    echo "Installing $name via Snap..."
+    if ! sudo snap install "$snap_name" --classic; then
+      echo "Skipping $name because the Snap install failed."
+    fi
+  done
 else
-  sudo dnf install -y "$TMP_DIR/discord.rpm"
+  echo "Snap is not available, so Snap-based apps were skipped."
 fi
 
 echo "Installing TwinGate from RPM..."
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
 if ! curl -L -o "$TMP_DIR/twingate.rpm" "https://downloads.twingate.com/linux/twingate-client-latest.rpm"; then
   echo "Failed to download TwinGate RPM."
   echo "Continuing without TwinGate."
