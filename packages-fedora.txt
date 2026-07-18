@@ -1,0 +1,8 @@
+# Base packages for a Fedora KDE setup
+git
+curl
+wget
+vim
+neofetch
+htop
+firefox
