@@ -27,7 +27,12 @@ sudo dnf upgrade -y
 
 echo "Installing base packages from $PACKAGES_FILE..."
 mapfile -t packages < <(grep -vE '^\s*(#|$)' "$PACKAGES_FILE")
-sudo dnf install -y "${packages[@]}"
+for pkg in "${packages[@]}"; do
+  echo "Installing $pkg..."
+  if ! sudo dnf install -y "$pkg"; then
+    echo "Skipping $pkg because it was not available or could not be installed."
+  fi
+done
 
 echo "Installing dnf plugins..."
 sudo dnf install -y dnf-plugins-core
@@ -71,16 +76,18 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 if ! curl -L -o "$TMP_DIR/discord.rpm" "https://discordapp.com/api/download?platform=linux&format=rpm"; then
   echo "Failed to download Discord RPM."
-  exit 1
+  echo "Continuing without Discord."
+else
+  sudo dnf install -y "$TMP_DIR/discord.rpm"
 fi
-sudo dnf install -y "$TMP_DIR/discord.rpm"
 
 echo "Installing TwinGate from RPM..."
 if ! curl -L -o "$TMP_DIR/twingate.rpm" "https://downloads.twingate.com/linux/twingate-client-latest.rpm"; then
   echo "Failed to download TwinGate RPM."
-  exit 1
+  echo "Continuing without TwinGate."
+else
+  sudo dnf install -y "$TMP_DIR/twingate.rpm"
 fi
-sudo dnf install -y "$TMP_DIR/twingate.rpm"
 
 echo "Installation complete."
 echo "Reboot if prompted so that newly installed drivers or kernel modules take effect."
